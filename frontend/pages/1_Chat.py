@@ -63,7 +63,7 @@ def format_date(iso_date: str) -> str:
 
 def short_title(title: str) -> str:
     """Titre tronqué pour tenir dans la barre latérale."""
-    return title if len(title) <= TITLE_MAX else title[:TITLE_MAX] + "…"
+    return title if len(title) <= TITLE_MAX else title[:TITLE_MAX].rstrip() + "…"
 
 
 def load_conversations() -> list[dict]:
