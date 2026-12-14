@@ -11,7 +11,7 @@ import streamlit as st
 import api_client
 
 QUESTION_MIN, QUESTION_MAX = 3, 1000
-TITLE_MAX = 30
+TITLE_MAX = 24
 NOT_FOUND_WARNING = "⚠️ Information non trouvée dans les documents disponibles"
 SESSION_EXPIRED = "Session expirée, veuillez vous reconnecter."
 
@@ -117,11 +117,11 @@ def show_delete_confirmation(conversation: dict) -> None:
 
 
 def show_conversation_row(conversation: dict) -> None:
-    """Une conversation de la barre latérale : bouton d'ouverture et bouton 🗑."""
-    label = f"{short_title(conversation['title'])} · {format_date(conversation['updated_at'])}"
+    """Une conversation de la barre latérale : bouton d'ouverture, date et bouton 🗑."""
     open_col, delete_col = st.columns([5, 1])
-    if open_col.button(label, key=f"open_{conversation['id']}"):
+    if open_col.button(short_title(conversation["title"]), key=f"open_{conversation['id']}"):
         open_conversation(conversation["id"])
+    open_col.caption(format_date(conversation["updated_at"]))
     if delete_col.button("🗑", key=f"delete_{conversation['id']}", help="Supprimer"):
         st.session_state["confirm_delete_id"] = conversation["id"]
     if st.session_state["confirm_delete_id"] == conversation["id"]:
