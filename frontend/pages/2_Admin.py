@@ -9,6 +9,7 @@ import pandas as pd
 import streamlit as st
 
 import api_client
+import theme
 
 SESSION_EXPIRED = "Session expirée, veuillez vous reconnecter."
 
@@ -56,7 +57,8 @@ def import_one(file) -> tuple[str, str]:
         if error.status_code == 409:
             return "warning", f"⚠️ {file.name} : doublon (déjà importé)"
         return "error", f"❌ {file.name} : {error.message}"
-    return "success", f"✅ {file.name} : importé ({document['num_chunks']} segments)"
+    n = document["num_chunks"]
+    return "success", f"✅ {file.name} : importé ({n} segment{'s' if n > 1 else ''})"
 
 
 def import_files(files: list) -> None:
@@ -143,7 +145,9 @@ def show_delete_section(documents: list[dict]) -> None:
         st.rerun()
 
 
-st.title("📂 Administration des documents")
+theme.apply(
+    "Administration des documents", "Importer, consulter et supprimer les documents indexés."
+)
 check_access()
 show_import_section()
 

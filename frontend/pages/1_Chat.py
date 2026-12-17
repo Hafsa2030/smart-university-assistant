@@ -9,6 +9,7 @@ from datetime import datetime
 import streamlit as st
 
 import api_client
+import theme
 
 QUESTION_MIN, QUESTION_MAX = 3, 1000
 TITLE_MAX = 24
@@ -217,7 +218,7 @@ def show_pending_question() -> None:
         ask(question)
 
 
-st.title("💬 Assistant")
+theme.apply("Assistant", "Réponses issues des documents de l'école, avec leurs sources.")
 check_access()
 init_state()
 show_sidebar()

@@ -6,6 +6,7 @@ Après connexion, `st.session_state` contient `token`, `username` et `role`.
 import streamlit as st
 
 import api_client
+import theme
 
 st.set_page_config(page_title="Smart University Assistant", page_icon="🎓", layout="wide")
 
@@ -87,7 +88,11 @@ def show_welcome() -> None:
         st.rerun()
 
 
-st.title("🎓 Smart University Assistant")
+theme.apply(
+    "Smart University Assistant",
+    "Posez vos questions sur l'école : réponses issues des documents officiels, "
+    "avec leurs sources.",
+)
 
 if backend_is_up():
     st.success("Backend joignable.")
