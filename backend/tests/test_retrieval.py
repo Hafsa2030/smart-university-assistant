@@ -2,6 +2,7 @@ import math
 import uuid
 
 import pytest
+from sqlalchemy import text
 
 from app.core.config import get_settings
 from app.db import crud
@@ -25,6 +26,12 @@ def unit(*pairs: tuple[int, float]) -> list[float]:
 def corpus():
     """Un document 'ready' avec 3 chunks, supprimé en fin de test (cascade)."""
     db = SessionLocal()
+    # L'index HNSW est approximatif : il ne renvoie que ses ef_search (40 par défaut) meilleurs
+    # candidats, y compris des lignes supprimées par les tests précédents et pas encore nettoyées
+    # (VACUUM), dont les vecteurs factices sont identiques à la requête. Ces tests vérifient la
+    # logique de retrieve() (tri, top_k, seuil), pas le rappel de l'index : on élargit la recherche
+    # (réglage de connexion, base de test uniquement ; le code de l'application n'est pas modifié).
+    db.execute(text("SET hnsw.ef_search = 1000"))
     doc = Document(
         filename=f"test_{uuid.uuid4().hex}.txt",
         file_type="txt",
