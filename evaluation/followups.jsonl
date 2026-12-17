@@ -1,0 +1,4 @@
+{"id": "f01", "turn1": "Quelles sont les options de spécialisation de la filière Ingénierie Informatique et Réseaux ?", "turn2": "Quels métiers peut-on exercer après cette filière ?", "expected_document": ["ingenierie-informatique-et-reseaux.txt", "brochure_emsi_2025.pdf"]}
+{"id": "f02", "turn1": "Combien coûte la scolarité par an en cycle préparatoire ?", "turn2": "Et pour le cycle ingénieur ?", "expected_document": "frais-et-financement.txt"}
+{"id": "f03", "turn1": "Qu'est-ce que le crédit Avenir Plus ?", "turn2": "Quelles garanties faut-il fournir pour l'obtenir ?", "expected_document": "frais-et-financement.txt"}
+{"id": "f04", "turn1": "Sur quoi travaille le laboratoire LAMIGEP ?", "turn2": "Dans quelle ville se trouve-t-il ?", "expected_document": "brochure_emsi_2025.pdf"}
