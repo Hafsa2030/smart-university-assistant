@@ -2,6 +2,7 @@ import math
 import uuid
 
 import pytest
+from sqlalchemy import text
 
 from app.core.config import get_settings
 from app.db import crud
@@ -45,6 +46,13 @@ def corpus():
         ]
     )
     db.commit()
+    # L'index HNSW est approximatif : il ne renvoie que ses ef_search (40 par défaut) meilleurs
+    # candidats, y compris des lignes supprimées par les tests précédents et pas encore nettoyées
+    # (VACUUM), dont les vecteurs factices sont identiques à la requête ; selon l'autovacuum,
+    # top_k=1 pouvait renvoyer 0 résultat en CI. Ces tests vérifient la logique de retrieve() (tri,
+    # top_k, seuil), pas le rappel de l'index : recherche exacte (sans index) pour le test.
+    # Après le commit : la session garde cette connexion jusqu'au rollback du finally.
+    db.execute(text("SET LOCAL enable_indexscan = off"))
     try:
         yield db, doc
     finally:
