@@ -100,3 +100,23 @@ def test_followups_file_is_valid():
     cases = run_eval.load_followups()
     assert 3 <= len(cases) <= 4
     assert len({c["id"] for c in cases}) == len(cases)
+
+
+def test_retrieval_only_measures_ranks_without_calling_the_llm(monkeypatch):
+    from app.services import retrieval
+    from app.services.types import RetrievedChunk
+
+    chunks = [
+        RetrievedChunk(1, 10, "autre.txt", None, "x", 0.9),
+        RetrievedChunk(2, 11, "frais-et-financement.txt", None, "y", 0.85),
+    ]
+    monkeypatch.setattr(retrieval, "retrieve", lambda *a, **k: chunks)
+    monkeypatch.setattr(run_eval, "ask", lambda *a, **k: pytest.fail("LLM appelé"))
+    q = {
+        "id": "q1", "question": "Frais ?", "answerable": True, "category": "frais",
+        "expected_document": "frais-et-financement.txt", "expected_page": None,
+    }
+    row = run_eval.evaluate_question(None, q, generate=False)
+    assert (row["rank_strict"], row["rank_doc"]) == (2, 2)
+    assert row["status"] == "error" and row["error_message"] == run_eval.NOT_GENERATED
+    assert row["answered"] is None and row["outcome"] == "error"
