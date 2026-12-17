@@ -101,13 +101,21 @@ def plot_thresholds(summary: list[dict], out: Path) -> Path | None:
         return None
     xs = [s["min_score"] for s in rows]
     fig, ax = plt.subplots(figsize=(7.5, 4.6))
+    # Traits pleins : filtre du seuil seul (sans LLM, toujours mesuré).
+    # Pointillés : taux finaux (seuil + LLM), tracés seulement quand la génération existe.
     series = [
-        ("Refus correct (questions sans réponse)", "correct_refusal_rate", BLUE, 10),
-        ("Faux refus (questions avec réponse)", "false_refusal_rate", ORANGE, -14),
+        ("Refus par le seuil seul (sans réponse)", "gate_correct_refusal_rate", BLUE, "-", 10),
+        ("Faux refus par le seuil seul (avec réponse)", "gate_false_refusal_rate", ORANGE, "-",
+         -14),
+        ("Refus correct final, seuil + LLM", "correct_refusal_rate", BLUE, "--", 10),
+        ("Faux refus final, seuil + LLM", "false_refusal_rate", ORANGE, "--", -14),
     ]
-    for name, key, color, offset in series:
-        ys = [100 * s[key] if s[key] is not None else None for s in rows]
-        ax.plot(xs, ys, color=color, linewidth=2, marker="o", markersize=8, label=name)
+    for name, key, color, style, offset in series:
+        ys = [100 * s[key] if s.get(key) is not None else None for s in rows]
+        if all(y is None for y in ys):
+            continue
+        ax.plot(xs, ys, color=color, linewidth=2, linestyle=style, marker="o", markersize=8,
+                label=name)
         for x, y in zip(xs, ys, strict=True):
             if y is not None:
                 ax.annotate(f"{y:.1f} %", (x, y), xytext=(0, offset), textcoords="offset points",
@@ -120,9 +128,7 @@ def plot_thresholds(summary: list[dict], out: Path) -> Path | None:
     _style(ax)
     ax.legend(frameon=False, fontsize=8.5, loc="upper center", bbox_to_anchor=(0.5, -0.16),
               ncols=2)
-    n_no, n_yes = rows[0]["n_unanswerable"], rows[0]["n_answerable"]
-    ax.set_title(f"Refus selon le seuil (chunk 1000, top_k 5 ; {n_no} questions sans réponse, "
-                 f"{n_yes} avec)", color=TEXT, fontsize=10)
+    ax.set_title("Refus selon le seuil (chunk 1000, top_k 5)", color=TEXT, fontsize=10)
     fig.tight_layout()
     fig.savefig(out, dpi=150, metadata=PNG_METADATA)
     plt.close(fig)

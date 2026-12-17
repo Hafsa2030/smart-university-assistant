@@ -132,3 +132,16 @@ def wilson_interval(successes: int, n: int, z: float = 1.96) -> tuple[float, flo
     center = (p + z * z / (2 * n)) / denom
     half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / denom
     return max(0.0, center - half), min(1.0, center + half)
+
+
+def below_threshold_rate(top1_scores: list[float | None], min_score: float) -> float | None:
+    """Part des questions dont le MEILLEUR passage est sous le seuil (refus « avant LLM »).
+
+    Le pipeline refuse sans appeler le LLM exactement quand aucun passage n'atteint min_score,
+    c'est-à-dire quand le score du meilleur passage est < min_score. Mesure déterministe, sans LLM.
+    Une question sans passage (score None) compte comme sous le seuil. Liste vide : None.
+    """
+    if not top1_scores:
+        return None
+    below = sum(1 for s in top1_scores if s is None or s < min_score)
+    return below / len(top1_scores)

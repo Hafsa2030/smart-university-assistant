@@ -77,6 +77,8 @@ SUMMARY_COLUMNS = (
     "false_refusal_rate",
     "refusals_by_threshold",
     "refusals_by_llm",
+    "gate_correct_refusal_rate",
+    "gate_false_refusal_rate",
     "latency_median_ms",
     "latency_p95_ms",
     "latency_llm_median_ms",
@@ -188,14 +190,17 @@ def read_json(path: Path) -> dict | None:
 def summarize(cid: str, rows: list[dict], meta: dict | None, scores: dict | None) -> dict:
     """Calcule la ligne de synthèse d'une configuration à partir de ses lignes de résultats.
 
-    Les lignes en erreur (status = error) sont exclues de TOUS les taux et comptées dans n_errors.
+    Une erreur du fournisseur ne touche que la génération : le retrieval est mesuré AVANT l'appel
+    au LLM. Hit@k et MRR portent donc sur toutes les questions avec réponse ; les taux de refus et
+    les latences excluent les lignes en erreur (status = error), comptées dans n_errors.
     """
     cfg = parse_config_id(cid)
     valid = [r for r in rows if r["status"] != "error"]
     answerable = [r for r in valid if r["answerable"]]
     unanswerable = [r for r in valid if not r["answerable"]]
-    strict = [r["rank_strict"] for r in answerable]
-    doc = [r["rank_doc"] for r in answerable]
+    retrieval_rows = [r for r in rows if r["answerable"]]
+    strict = [r["rank_strict"] for r in retrieval_rows]
+    doc = [r["rank_doc"] for r in retrieval_rows]
     latencies = [r["latency_ms"] for r in valid if r["latency_ms"] is not None]
     llm_latencies = [
         r["latency_ms"] for r in valid if r["llm_called"] and r["latency_ms"] is not None
@@ -225,6 +230,13 @@ def summarize(cid: str, rows: list[dict], meta: dict | None, scores: dict | None
         "false_refusal_rate": metrics.false_refusal_rate(valid),
         "refusals_by_threshold": sum(1 for r in valid if r["refusal_cause"] == "seuil"),
         "refusals_by_llm": sum(1 for r in valid if r["refusal_cause"] == "llm"),
+        # filtre du seuil seul (sans LLM), sur toutes les lignes : top1_score < min_score
+        "gate_correct_refusal_rate": metrics.below_threshold_rate(
+            [r["top1_score"] for r in rows if not r["answerable"]], cfg["min_score"]
+        ),
+        "gate_false_refusal_rate": metrics.below_threshold_rate(
+            [r["top1_score"] for r in rows if r["answerable"]], cfg["min_score"]
+        ),
         "latency_median_ms": metrics.median(latencies),
         "latency_p95_ms": metrics.percentile_nearest_rank(latencies, 95),
         "latency_llm_median_ms": metrics.median(llm_latencies),
@@ -282,6 +294,19 @@ def summary_markdown(summary: list[dict]) -> str:
         )
     lines += [
         "",
+        "### Filtre du seuil seul (avant tout appel au LLM, déterministe)",
+        "",
+        "| Configuration | seuil | refus par seuil (sans réponse) | faux refus par seuil "
+        "(avec réponse) |",
+        "|---|---|---|---|",
+    ]
+    for s in summary:
+        lines.append(
+            f"| `{s['config_id']}` | {s['min_score']:.2f} | {_pct(s['gate_correct_refusal_rate'])} "
+            f"| {_pct(s['gate_false_refusal_rate'])} |"
+        )
+    lines += [
+        "",
         "### Génération, refus et latence",
         "",
         "| Configuration | refus correct | faux refus | refus par seuil | refus par LLM "
@@ -314,9 +339,10 @@ def summary_markdown(summary: list[dict]) -> str:
     n_q = summary[0]["n_answerable"] + summary[0]["n_unanswerable"] if summary else 0
     lines += [
         "",
-        "Taux de retrieval calculés sur les questions avec réponse ; refus correct sur les "
-        "questions sans réponse ; faux refus sur les questions avec réponse "
-        f"({n_q} questions par configuration hors erreurs). Fichier généré par "
+        "Retrieval calculé sur toutes les questions avec réponse (mesuré avant l'appel au LLM, "
+        "donc aussi pour les lignes en erreur) ; refus correct sur les questions sans réponse et "
+        "faux refus sur les questions avec réponse, lignes en erreur exclues "
+        f"({n_q} questions sans erreur dans la première configuration). Fichier généré par "
         "`python -m evaluation.run_eval --report` à partir de "
         "`evaluation/results/results_*.csv`.",
         "",
@@ -351,9 +377,9 @@ def _wilson_block(summary: list[dict], results_dir: Path) -> dict:
     ref = next((s for s in summary if s["config_id"] == REFERENCE), None)
     if ref is None:
         return {}
-    rows = [r for r in read_results(results_path(REFERENCE, results_dir)) if r["status"] != "error"]
-    yes = [r for r in rows if r["answerable"]]
-    no = [r for r in rows if not r["answerable"]]
+    all_rows = read_results(results_path(REFERENCE, results_dir))
+    yes = [r for r in all_rows if r["answerable"]]  # retrieval : toutes les lignes
+    no = [r for r in all_rows if not r["answerable"] and r["status"] != "error"]
     hits = sum(1 for r in yes if r["rank_strict"] is not None and r["rank_strict"] <= 5)
     refusals = sum(1 for r in no if not r["answered"])
     return {
