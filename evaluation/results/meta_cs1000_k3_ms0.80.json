@@ -1,0 +1,18 @@
+{
+  "config_id": "cs1000_k3_ms0.80",
+  "date": "2026-12-17T22:39:27+00:00",
+  "database": "sua_eval",
+  "chunk_size": 1000,
+  "chunk_overlap": 150,
+  "top_k": 3,
+  "min_score": 0.8,
+  "n_chunks": 186,
+  "max_chunk_length": 1000,
+  "n_questions": 50,
+  "embedding_model": "intfloat/multilingual-e5-base",
+  "embedding_dim": 768,
+  "llm_model": "qwen/qwen3.8-27b",
+  "llm_temperature": 0.1,
+  "llm_reasoning_effort": "none",
+  "python_version": "3.11.18"
+}
