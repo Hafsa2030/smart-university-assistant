@@ -26,12 +26,6 @@ def unit(*pairs: tuple[int, float]) -> list[float]:
 def corpus():
     """Un document 'ready' avec 3 chunks, supprimé en fin de test (cascade)."""
     db = SessionLocal()
-    # L'index HNSW est approximatif : il ne renvoie que ses ef_search (40 par défaut) meilleurs
-    # candidats, y compris des lignes supprimées par les tests précédents et pas encore nettoyées
-    # (VACUUM), dont les vecteurs factices sont identiques à la requête. Ces tests vérifient la
-    # logique de retrieve() (tri, top_k, seuil), pas le rappel de l'index : on élargit la recherche
-    # (réglage de connexion, base de test uniquement ; le code de l'application n'est pas modifié).
-    db.execute(text("SET hnsw.ef_search = 1000"))
     doc = Document(
         filename=f"test_{uuid.uuid4().hex}.txt",
         file_type="txt",
@@ -52,6 +46,13 @@ def corpus():
         ]
     )
     db.commit()
+    # L'index HNSW est approximatif : il ne renvoie que ses ef_search (40 par défaut) meilleurs
+    # candidats, y compris des lignes supprimées par les tests précédents et pas encore nettoyées
+    # (VACUUM), dont les vecteurs factices sont identiques à la requête ; selon l'autovacuum,
+    # top_k=1 pouvait renvoyer 0 résultat en CI. Ces tests vérifient la logique de retrieve() (tri,
+    # top_k, seuil), pas le rappel de l'index : recherche exacte (sans index) pour le test.
+    # Après le commit : la session garde cette connexion jusqu'au rollback du finally.
+    db.execute(text("SET LOCAL enable_indexscan = off"))
     try:
         yield db, doc
     finally:
