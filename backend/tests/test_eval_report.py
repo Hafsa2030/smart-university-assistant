@@ -76,12 +76,13 @@ def test_results_csv_round_trip_keeps_types(results_dir):
 
 def test_summary_excludes_errors_and_counts_refusal_causes(results_dir):
     (s,) = report.build_summary(results_dir)
-    # q6 (erreur) exclue : 3 questions avec réponse (rangs 1, 4, aucun), 2 sans réponse
+    # q6 (erreur du fournisseur) exclue des refus et latences : 3 avec réponse, 2 sans réponse
     assert (s["n_answerable"], s["n_unanswerable"], s["n_errors"]) == (3, 2, 1)
     assert s["complete"] is False
-    assert s["hit1_strict"] == pytest.approx(1 / 3)
-    assert s["hit5_strict"] == pytest.approx(2 / 3)
-    assert s["mrr_strict"] == pytest.approx((1 + 0.25) / 3)
+    # ... mais son retrieval (mesuré avant l'appel au LLM) compte : rangs 1, 4, aucun, 2
+    assert s["hit1_strict"] == pytest.approx(1 / 4)
+    assert s["hit5_strict"] == pytest.approx(3 / 4)
+    assert s["mrr_strict"] == pytest.approx((1 + 0.25 + 0.5) / 4)
     assert s["correct_refusal_rate"] == pytest.approx(0.5)  # q4 refusée, q5 répondue
     assert s["false_refusal_rate"] == pytest.approx(1 / 3)  # q3
     assert (s["refusals_by_threshold"], s["refusals_by_llm"]) == (1, 1)

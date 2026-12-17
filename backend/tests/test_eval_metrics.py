@@ -123,3 +123,11 @@ def test_application_database_is_refused():
     with pytest.raises(ForbiddenDatabaseError):
         check_target_database("")
     assert check_target_database("sua_eval") == "sua_eval"
+
+
+def test_below_threshold_rate_is_the_refusal_before_the_llm():
+    # meilleur passage à 0.79 et 0.81 ; seuil 0.80 -> une sur deux refusée sans LLM
+    assert metrics.below_threshold_rate([0.79, 0.81], 0.80) == 0.5
+    assert metrics.below_threshold_rate([0.80], 0.80) == 0.0  # score égal au seuil : gardé
+    assert metrics.below_threshold_rate([None, 0.9], 0.80) == 0.5  # aucun passage : refus
+    assert metrics.below_threshold_rate([], 0.80) is None
