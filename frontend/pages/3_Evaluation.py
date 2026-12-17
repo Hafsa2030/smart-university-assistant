@@ -21,7 +21,8 @@ NOT_RUN = "Lancer l'évaluation d'abord."
 SUMMARY_REQUIRED = {"config_id", "hit5_strict", "hit5_doc", "mrr_strict", "complete"}
 RATE_COLUMNS = (
     "hit1_strict", "hit3_strict", "hit5_strict", "hit1_doc", "hit3_doc", "hit5_doc",
-    "correct_refusal_rate", "false_refusal_rate", "faithful_rate", "correct_rate",
+    "correct_refusal_rate", "false_refusal_rate", "gate_correct_refusal_rate",
+    "gate_false_refusal_rate", "faithful_rate", "correct_rate",
 )
 COLUMN_LABELS = {
     "config_id": "Configuration",
@@ -40,6 +41,8 @@ COLUMN_LABELS = {
     "false_refusal_rate": "Faux refus",
     "refusals_by_threshold": "Refus (seuil)",
     "refusals_by_llm": "Refus (LLM)",
+    "gate_correct_refusal_rate": "Arrêtées par le seuil (sans réponse)",
+    "gate_false_refusal_rate": "Arrêtées par le seuil (avec réponse)",
     "latency_median_ms": "Latence médiane (ms)",
     "latency_p95_ms": "Latence p95 (ms)",
     "n_errors": "Erreurs",
@@ -105,7 +108,9 @@ def show_comparison(summary: pd.DataFrame) -> None:
     st.caption(
         "Hit@k et MRR : sur les 10 premiers passages renvoyés sans seuil, pour les questions avec "
         "réponse. Strict = bon document et bonne page ; assoupli = bon document. Refus correct : "
-        "questions sans réponse refusées ; faux refus : questions avec réponse refusées."
+        "questions sans réponse refusées ; faux refus : questions avec réponse refusées. "
+        "« Arrêtées par le seuil » : meilleur passage sous le seuil, donc refus sans appel au "
+        "LLM (mesure déterministe, disponible même sans génération)."
     )
 
 
@@ -123,6 +128,11 @@ def show_key_metrics(row: pd.Series) -> None:
     third.metric("Latence médiane", "—" if pd.isna(median) else f"{median:.0f} ms")
     p95 = row.get("latency_p95_ms")
     fourth.metric("Latence p95", "—" if pd.isna(p95) else f"{p95:.0f} ms")
+    if "gate_correct_refusal_rate" in row:
+        first, second, _, _ = st.columns(4)
+        gate_ok, gate_ko = row["gate_correct_refusal_rate"], row["gate_false_refusal_rate"]
+        first.metric("Seuil seul : sans réponse arrêtées", percent(gate_ok))
+        second.metric("Seuil seul : avec réponse arrêtées", percent(gate_ko))
     if pd.notna(row.get("n_manual_review")):
         first, second, _, _ = st.columns(4)
         first.metric(f"Fidélité ({int(row['n_manual_review'])} réponses annotées)",
