@@ -46,6 +46,7 @@ MAX_ATTEMPTS = 3  # essais en cas d'erreur du fournisseur du LLM
 BACKOFF_SECONDS = (10, 30)  # attente croissante entre deux essais
 EXCERPT_CHARS = 300
 WARMUP_QUESTION = "Présente l'école en une phrase."  # appel d'échauffement, non mesuré
+NOT_GENERATED = "génération non exécutée (--retrieval-only) : à compléter avec --retry-errors"
 
 log = logging.getLogger("evaluation")
 
@@ -273,8 +274,12 @@ def source_list(chunks) -> list[dict]:
     ]
 
 
-def evaluate_question(db, q: dict) -> dict:
-    """Mesure une question : retrieval (10 sans seuil), réponse, cause du refus, latence."""
+def evaluate_question(db, q: dict, generate: bool = True) -> dict:
+    """Mesure une question : retrieval (10 sans seuil), réponse, cause du refus, latence.
+
+    generate=False (--retrieval-only) : seul le retrieval est mesuré ; la ligne est marquée
+    status = error pour que la génération soit faite plus tard avec --retry-errors.
+    """
     from app.services import retrieval
 
     passages = retrieval.retrieve(db, q["question"], top_k=RETRIEVAL_DEPTH, min_score=NO_THRESHOLD)
@@ -285,7 +290,10 @@ def evaluate_question(db, q: dict) -> dict:
         rank_strict = metrics.first_good_rank(pairs, docs, q["expected_page"], strict=True)
         rank_doc = metrics.first_good_rank(pairs, docs, q["expected_page"], strict=False)
 
-    result, latency_ms, recorder, error = ask(db, q["question"], [])
+    if generate:
+        result, latency_ms, recorder, error = ask(db, q["question"], [])
+    else:
+        result, latency_ms, recorder, error = None, None, None, NOT_GENERATED
     status = "error" if result is None else "ok"
     answered = None if result is None else result.answered
     cause = None
@@ -372,6 +380,7 @@ def run_config(
     limit: int | None = None,
     embedding_model: str | None = None,
     database: str = EVAL_DATABASE,
+    retrieval_only: bool = False,
 ) -> bool:
     """Évalue une configuration ; renvoie True si elle est complète (50 lignes, aucune erreur)."""
     from sqlalchemy.orm import sessionmaker
@@ -404,11 +413,16 @@ def run_config(
 
     rows = dict(existing)
     with session_factory() as db:
-        if todo:
+        if todo and retrieval_only:
+            # échauffement non mesuré : chargement du modèle d'embeddings seulement
+            from app.services import retrieval
+
+            retrieval.retrieve(db, WARMUP_QUESTION, top_k=1, min_score=NO_THRESHOLD)
+        elif todo:
             # échauffement non mesuré : chargement du modèle d'embeddings, connexion au LLM
             ask(db, WARMUP_QUESTION, [])
         for n, q in enumerate(todo, start=1):
-            row = evaluate_question(db, q)
+            row = evaluate_question(db, q, generate=not retrieval_only)
             rows[q["id"]] = row
             ordered = [rows[x["id"]] for x in questions if x["id"] in rows]
             report.write_results(path, ordered)  # écrit au fil de l'eau : --resume possible
@@ -533,6 +547,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--limit", type=int, help="ne poser que les N premières questions")
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--retry-errors", action="store_true")
+    parser.add_argument(
+        "--retrieval-only", action="store_true",
+        help="mesure le retrieval sans appeler le LLM (quota) ; compléter avec --retry-errors",
+    )
     parser.add_argument("--embedding-model")
     parser.add_argument("--database", default=EVAL_DATABASE, help=argparse.SUPPRESS)
     parser.add_argument("--results-dir", type=Path, default=report.RESULTS_DIR)
@@ -577,6 +595,7 @@ def main(argv: list[str] | None = None) -> int:
             ok = run_config(
                 cfg, questions, results_dir, resume=True, retry_errors=args.retry_errors,
                 embedding_model=args.embedding_model, database=args.database,
+                retrieval_only=args.retrieval_only,
             )
             if not ok:
                 incomplete.append(cfg.cid)
@@ -594,7 +613,8 @@ def main(argv: list[str] | None = None) -> int:
         )
     cfg = EvalConfig(args.chunk_size, args.top_k, args.min_score, args.run_label)
     ok = run_config(cfg, questions, results_dir, resume=args.resume, retry_errors=args.retry_errors,
-                    limit=args.limit, embedding_model=args.embedding_model, database=args.database)
+                    limit=args.limit, embedding_model=args.embedding_model, database=args.database,
+                    retrieval_only=args.retrieval_only)
     regenerate_report(results_dir)
     return 0 if ok else 1
 
