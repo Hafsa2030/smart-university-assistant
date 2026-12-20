@@ -22,3 +22,7 @@ data/inbox/*
 
 # Caches modèles
 .cache/
+
+# Résultats JMeter
+results*.jtl
+jmeter-report/
