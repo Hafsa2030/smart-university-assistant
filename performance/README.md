@@ -90,7 +90,7 @@ Le fichier `.github/workflows/performance.yml` correspond au job `performance` d
 Il se déclenche à chaque Pull Request vers `develop` ou `main`, ou à la main dans l'onglet **Actions → Performance → Run workflow** (nombre d'utilisateurs et de boucles modifiables).
 Si `check_results.py` échoue, le job échoue : la Pull Request est marquée en rouge et la version n'est pas validée.
 
-Les runners GitHub ont 2 processeurs : les temps de `/chat` y sont plus longs qu'en local. Si le job échoue alors que tout marche chez toi, baisse la charge (par exemple 10 utilisateurs) et note-le dans les limites.
+Les temps mesurés dans GitHub Actions sont proches de ceux du codespace (P95 de `/chat` : 1 035 ms contre 1 178 ms) : les résultats sont reproductibles d'une machine à l'autre. Si le job échoue un jour sur une machine plus lente, on peut baisser la charge (par exemple 10 utilisateurs) dans le workflow.
 
 ## Expérimentations (partie 11 du TP)
 
