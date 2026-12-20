@@ -196,7 +196,7 @@ jobs:
     env:
       USERS: ${{ github.event.inputs.users || '20' }}
       LOOPS: ${{ github.event.inputs.loops || '10' }}
-      PERF_P95_OVERRIDE_MS: ${{ github.event.inputs.p95_override_ms || '' }}
+      PERF_P95_OVERRIDE_MS: ${{ github.event.inputs.p95_override_ms || '10' }}
 
     steps:
       - uses: actions/checkout@v4
