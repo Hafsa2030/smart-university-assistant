@@ -120,21 +120,26 @@ Pour chaque expérimentation : faire la modification, observer le job (ou la sor
 
 ## Résultats
 
-Machine : … (processeur, RAM) — Date : …
+Environnement : GitHub Codespaces (4 cœurs, 16 Go de RAM), API + PostgreSQL dans Docker Compose, 10 documents ingérés (186 chunks). Date : 20/12/2026.
+Charge : 20 utilisateurs virtuels, ramp-up 5 s, 10 boucles. Au total, 821 requêtes en 16 s, soit environ 50 requêtes/s.
 
-| Route | Requêtes | Erreurs | Moyenne | P95 | Seuil | Statut |
-|---|---|---|---|---|---|---|
-| POST /auth/login | | | | | 1 500 ms | |
-| GET /auth/me | | | | | 500 ms | |
-| GET /conversations | | | | | 500 ms | |
-| POST /chat (hors corpus) | | | | | 3 000 ms | |
-| GET /health/db | | | | | 500 ms | |
-| POST /chat (LLM, 3 utilisateurs) | | | | | 15 000 ms | |
+| Route | Requêtes | Erreurs | Moyenne | Médiane | P95 | Seuil P95 | Statut |
+|---|---|---|---|---|---|---|---|
+| POST /auth/login | 20 | 0 % | 454 ms | 474 ms | 589 ms | 1 500 ms | OK |
+| GET /auth/me | 200 | 0 % | 79 ms | 64 ms | 187 ms | 500 ms | OK |
+| GET /conversations | 200 | 0 % | 86 ms | 79 ms | 196 ms | 500 ms | OK |
+| POST /chat (hors corpus) | 200 | 0 % | 877 ms | 964 ms | 1 183 ms | 3 000 ms | OK |
+| GET /health/db | 200 | 0 % | 77 ms | 62 ms | 215 ms | 500 ms | OK |
+| **Total** | **821** | **0 %** | **284 ms** | **94 ms** | **1 049 ms** | — | **OK** |
 
-Captures : `docs/` (Summary Report, Aggregate Report, rapport HTML).
+Valeurs du rapport HTML de JMeter. `check_results.py` calcule le P95 par rang exact, d'où de légers écarts (par exemple 1 178 ms au lieu de 1 183 ms pour `/chat`).
 
-## Limites
+**Analyse**
+- Aucune erreur sur 821 requêtes : l'API tient la charge de 20 utilisateurs simultanés.
+- Les lectures simples (`/auth/me`, `/conversations`, `/health/db`) restent sous 220 ms au P95.
+- `/chat` est la route la plus lente (P95 environ 1,2 s), car elle calcule un embedding sur le processeur et fait une recherche vectorielle. Elle reste bien sous son seuil.
+- APDEX global : 0,887. Celui de `/chat` vaut 0,550, car la plupart de ses réponses sont entre 0,5 et 1,5 s (« tolérées »), mais aucune ne dépasse 1,5 s.
+- La latence avec le LLM n'a pas été mesurée, faute de clé Groq dans l'environnement de test.
 
-- Les tests tournent en local : les temps dépendent de la machine.
-- Tous les utilisateurs virtuels utilisent le même compte `perf_user`. Chaque question crée une conversation pour ce compte (ça n'affecte pas les autres utilisateurs).
-- L'affichage Streamlit lui-même (WebSocket) n'est pas mesuré : on mesure l'API qu'il appelle, là où se fait le travail.
+![Rapport JMeter : APDEX et résumé](captures/jmeter-dashboard.png)
+![Rapport JMeter : statistiques par route](captures/jmeter-statistics.png)
