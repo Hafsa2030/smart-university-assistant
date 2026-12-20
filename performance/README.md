@@ -94,13 +94,15 @@ Les runners GitHub ont 2 processeurs : les temps de `/chat` y sont plus longs qu
 
 ## Expérimentations (partie 11 du TP)
 
-| Modification | Résultat attendu | Résultat observé |
-|---|---|---|
-| Lancer le workflow avec `p95_override_ms = 10` (seuil impossible) | `check_results.py` affiche ÉCHEC, le job est rouge | |
-| Relancer avec le champ vide (seuils normaux) | Validation OK, job vert | |
-| Arrêter l'API pendant un test local (`docker compose stop backend`) | Taux d'erreur > 1 %, ÉCHEC | |
-| Remplacer la question hors corpus par une question du corpus | L'assertion `answered = false` échoue (la question a appelé le LLM) | |
-| Augmenter la charge (`users = 50`) | P95 de `/chat` en hausse, éventuel ÉCHEC : limite de capacité | |
+| # | Modification | Résultat attendu | Résultat observé |
+|---|---|---|---|
+| 1 | Seuil impossible : `PERF_P95_OVERRIDE_MS=10` | ÉCHEC, code de sortie 1 | ÉCHEC sur les 5 routes, code de sortie 1 ✅ |
+| 2 | Retour aux seuils normaux | OK, code de sortie 0 | OK sur les 5 routes, code de sortie 0 ✅ |
+| 3 | API arrêtée (`docker compose stop backend`), 5 utilisateurs × 2 boucles | Taux d'erreur > 1 %, ÉCHEC | 45/45 requêtes en erreur (100 %), ÉCHEC, code de sortie 1 ✅ |
+| 4 | Charge augmentée à 50 utilisateurs × 10 boucles | P95 en hausse, éventuel ÉCHEC | 2 050 requêtes, 0 % d'erreur, débit plafonné à environ 45 req/s. P95 entre 1,7 et 2,5 s : 4 routes au-dessus de leur seuil, ÉCHEC, code de sortie 1 ✅ |
+| 5 | Pipeline GitHub Actions (Pull Request dans le fork) | Job « Performance » vert | Job réussi en 4 min 48 s, 820 requêtes, 0 % d'erreur, P95 `/chat` = 1 035 ms ✅ |
+
+**Conclusion de l'expérimentation 4 :** sur 4 cœurs, l'application tient 20 utilisateurs simultanés dans les seuils. À 50 utilisateurs, elle reste stable (aucune erreur), mais le serveur est saturé : le débit plafonne à environ 45 req/s et les requêtes attendent derrière les calculs d'embeddings de `/chat`. Pour monter en charge, il faudrait plus de processeurs ou plusieurs instances du backend.
 
 En local, le même test se fait avec une variable d'environnement :
 
